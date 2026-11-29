@@ -1,0 +1,807 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>UP-Stars</title>
+<meta name="description" content="UP-Stars — 2~4인용 보드 게임: 주사위, 전투, 업그레이드, Earn(언) 화폐">
+<meta name="author" content="Flash">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='-16 -28 32 46'%3E%3Ccircle cx='0' cy='-17' r='7.5' fill='%23e5484d'/%3E%3Cpath d='M-5 -10 L5 -10 L8 1 L-8 1 Z' fill='%23e5484d'/%3E%3Cpath d='M-8 1 L8 1 L10 8 L13 15 L-13 15 L-10 8 Z' fill='%238e4ec6'/%3E%3C/svg%3E">
+<style>
+  :root{ --bg:#16171c; --panel:#1f2028; --panel2:#262832; --line:#33353f; --text:#e8e8ec; --muted:#8b8d98;
+         --R:#e5484d; --Y:#f5c518; --G:#30a46c; --B:#3e8ef7; --P:#8e4ec6; --accent:#ffd84d; }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,"Apple SD Gothic Neo","Malgun Gothic",sans-serif}
+  button{font-family:inherit}
+  .wrap{max-width:1180px;margin:0 auto;padding:18px 14px;display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:18px}
+  @media(max-width:860px){.wrap{grid-template-columns:1fr}}
+  .top{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px;flex-wrap:wrap}
+  .turn{display:flex;align-items:center;gap:10px;font-size:18px;font-weight:700}
+  .turn .sw{width:16px;height:16px;border-radius:50%}
+  .room{font-size:13px;color:var(--muted);background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:5px 10px;letter-spacing:.5px}
+  .room b{color:var(--text);font-variant-numeric:tabular-nums}
+  .joinRow{display:flex;gap:8px}
+  .joinRow input{flex:1;background:#15161b;border:1px solid var(--line);color:var(--text);border-radius:8px;padding:10px;font-size:18px;letter-spacing:3px;font-variant-numeric:tabular-nums;text-align:center}
+  .recent{margin-top:10px;display:flex;flex-direction:column;gap:6px}
+  .recent button{display:flex;justify-content:space-between;gap:8px;text-align:left;background:var(--panel2);border:1px solid var(--line);color:var(--text);border-radius:8px;padding:8px 10px;font-size:13px;cursor:pointer}
+  .recent button:hover{background:#30323d}
+  .recent .rc{font-variant-numeric:tabular-nums;font-weight:700;letter-spacing:1px}
+  .setup h2{font-size:15px;margin:22px 0 4px}
+  /* 화폐 Earn(언): Y의 세로획 정중앙을 가로지르는 선 (V 양 끝 폭보다 조금 짧게) */
+  .earn{display:inline-block;width:.62em;height:.86em;vertical-align:-.07em;margin-right:1px;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round;overflow:visible}
+  b .earn, .hd .earn, .big .earn, .money .earn{stroke-width:2.1}
+  .ghost{background:transparent;border:1px solid var(--line);color:var(--muted);border-radius:8px;padding:6px 10px;font-size:12px;cursor:pointer}
+  .boardBox{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:10px}
+  #board svg{width:100%;height:auto;display:block;max-height:68vh}
+  .cellG{cursor:default}
+  .target{cursor:pointer}
+  .target .hl{animation:pulse 1s ease-in-out infinite}
+  @keyframes pulse{0%,100%{opacity:.35}50%{opacity:.85}}
+  svg text{pointer-events:none;font-family:inherit}
+
+  .actions{margin-top:12px;display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+  .btn{border:1px solid var(--line);background:#2c2e38;color:var(--text);border-radius:10px;padding:10px 14px;font-size:14px;cursor:pointer;font-weight:600}
+  .btn:hover:not(:disabled){background:#363946}
+  .btn:disabled{opacity:.4;cursor:default}
+  .btn.main{background:var(--accent);border-color:var(--accent);color:#1a1a1a}
+  .btn.main:hover:not(:disabled){background:#ffe27a}
+  .btn.small{padding:5px 9px;font-size:12px;border-radius:7px}
+  .msg{color:var(--muted);font-size:14px}
+
+  .side{display:flex;flex-direction:column;gap:12px}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px}
+  .card h3{margin:0 0 8px;font-size:13px;color:var(--muted);font-weight:600}
+  .pl{border-radius:10px;padding:10px;background:var(--panel2);margin-bottom:8px;border:2px solid transparent}
+  .pl.cur{border-color:var(--accent)}
+  .pl.dead{opacity:.4}
+  .pl .hd{display:flex;align-items:center;gap:8px;font-weight:700}
+  .pl .hd .money{margin-left:auto;font-variant-numeric:tabular-nums}
+  .pl .sub{font-size:12px;color:var(--muted);margin-top:4px;line-height:1.6}
+  .tag{display:inline-block;font-size:11px;padding:1px 6px;border-radius:5px;background:#33353f;margin-right:4px}
+  .tag.up{background:var(--P);color:#fff}
+  .coins{font-size:11px;color:var(--muted);font-variant-numeric:tabular-nums}
+  .log{max-height:220px;overflow:auto;font-size:12px;line-height:1.6;color:#c8c9d0}
+  .log div{border-bottom:1px solid #2a2c35;padding:2px 0}
+
+  .overlay{position:fixed;inset:0;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;z-index:20;padding:16px}
+  .modal{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:20px;width:min(460px,100%);max-height:90vh;overflow:auto}
+  .modal h2{margin:0 0 12px;font-size:18px}
+  .modal .body{font-size:14px;line-height:1.6}
+  .modal .btns{display:flex;gap:8px;flex-wrap:wrap;margin-top:16px}
+  .modal .btns .btn{flex:1}
+  .vs{display:grid;grid-template-columns:1fr auto 1fr;gap:10px;align-items:center;text-align:center;margin:8px 0}
+  .die{display:inline-flex;align-items:center;justify-content:center;min-width:70px;height:70px;padding:0 10px;border-radius:14px;background:#fff;color:#111;font-size:28px;font-weight:800;margin:6px auto}
+  .die.rolling{animation:shake .12s linear infinite}
+  @keyframes shake{0%{transform:rotate(-6deg)}50%{transform:rotate(6deg)}100%{transform:rotate(-6deg)}}
+  .bonus{font-size:12px;color:var(--accent)}
+  .big{font-size:20px;font-weight:800}
+
+  .setup{max-width:520px;margin:40px auto;background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:24px}
+  .setup h1{margin:0 0 6px;font-size:24px}
+  .setup .seg{display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden;margin:12px 0 16px}
+  .setup .seg button{flex:1;background:transparent;border:0;color:var(--muted);padding:10px;font-size:15px;cursor:pointer}
+  .setup .seg button.on{background:#2c2e38;color:var(--text);font-weight:700}
+  .nick{display:flex;align-items:center;gap:10px;margin-bottom:10px}
+  .nick .sw{width:14px;height:14px;border-radius:50%;flex:none}
+  .nick label{width:60px;font-size:14px}
+  .nick input{flex:1;background:#15161b;border:1px solid var(--line);color:var(--text);border-radius:8px;padding:10px;font-size:15px}
+  .hint{font-size:12px;color:var(--muted);line-height:1.6}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<div id="modalRoot"></div>
+
+<script>
+/* =========================================================
+   데이터 (보드 편집기에서 보낸 보드)
+   ========================================================= */
+const RAW_BOARDS = {"2":[{"owner":"R","type":"normal","def":null,"text":"START _ 1"},{"owner":"B","type":"normal","def":null,"text":"3/3 Upgrade"},{"owner":"B","type":"normal","def":null,"text":"1/3 Upgrade"},{"owner":"R","type":"normal","def":null,"text":"START _ 2"},{"owner":"B","type":"normal","def":null,"text":"2/3 Upgrade"},{"owner":"R","type":"atk","def":null,"text":""},{"owner":null,"type":"normal","def":null,"text":"막힌 곳"},{"owner":null,"type":"normal","def":null,"text":"상대와 경쟁하기"},{"owner":null,"type":"normal","def":null,"text":"상대와 경쟁하기"},{"owner":null,"type":"normal","def":null,"text":"막힌 곳"},{"owner":"B","type":"atk","def":null,"text":""},{"owner":"R","type":"normal","def":null,"text":"2/3 Upgrade"},{"owner":"B","type":"normal","def":null,"text":"START _ 2"},{"owner":"R","type":"normal","def":null,"text":"1/3 Upgrade"},{"owner":"R","type":"normal","def":null,"text":"3/3 Upgrade"},{"owner":"B","type":"normal","def":null,"text":"START _ 1"}],"3":[{"owner":null,"type":"normal","def":null,"text":""},{"owner":"R","type":"normal","def":null,"text":"START _ 1"},{"owner":"G","type":"def","def":"B","text":""},{"owner":null,"type":"normal","def":null,"text":""},{"owner":"B","type":"normal","def":null,"text":"START _ 1"},{"owner":"G","type":"normal","def":null,"text":"START _ 2"},{"owner":null,"type":"normal","def":null,"text":"상대와 경쟁하기"},{"owner":null,"type":"normal","def":null,"text":""},{"owner":null,"type":"normal","def":null,"text":"Upgrade"},{"owner":null,"type":"normal","def":null,"text":""},{"owner":null,"type":"normal","def":null,"text":"상대와 경쟁하기"},{"owner":null,"type":"normal","def":null,"text":""},{"owner":null,"type":"normal","def":null,"text":""},{"owner":"R","type":"def","def":"G","text":""},{"owner":null,"type":"normal","def":null,"text":"Upgrade"},{"owner":null,"type":"normal","def":null,"text":""},{"owner":null,"type":"normal","def":null,"text":"Upgrade"},{"owner":"B","type":"def","def":"R","text":""},{"owner":"G","type":"normal","def":null,"text":"START _ 1"},{"owner":"B","type":"normal","def":null,"text":"START _ 2"},{"owner":null,"type":"normal","def":null,"text":""},{"owner":null,"type":"normal","def":null,"text":"상대와 경쟁하기"},{"owner":"R","type":"normal","def":null,"text":"START _ 2"},{"owner":null,"type":"normal","def":null,"text":""}],"4":[{"owner":"R","type":"normal","def":null,"text":"START _ 1"},{"owner":null,"type":"normal","def":null,"text":"G/B Upgrade"},{"owner":"R","type":"def","def":"G","text":""},{"owner":"Y","type":"normal","def":null,"text":"START _ 1"},{"owner":"B","type":"def","def":"Y","text":""},{"owner":"G","type":"normal","def":null,"text":"START _ 2"},{"owner":"B","type":"normal","def":null,"text":"START _ 2"},{"owner":null,"type":"normal","def":null,"text":"상대와 경쟁하기"},{"owner":null,"type":"normal","def":null,"text":"상대와 경쟁하기"},{"owner":"Y","type":"normal","def":null,"text":"START _ 2"},{"owner":"R","type":"normal","def":null,"text":"START _ 2"},{"owner":"Y","type":"def","def":"B","text":""},{"owner":"B","type":"normal","def":null,"text":"START _ 1"},{"owner":"G","type":"def","def":"R","text":""},{"owner":null,"type":"normal","def":null,"text":"R/Y Upgrade"},{"owner":"G","type":"normal","def":null,"text":"START _ 1"}]};
+
+const COLORS = {
+  R:{name:'Red', ko:'빨강', css:'#e5484d'}, Y:{name:'Yellow', ko:'노랑', css:'#f5c518'},
+  G:{name:'Green', ko:'초록', css:'#30a46c'}, B:{name:'Blue', ko:'파랑', css:'#3e8ef7'},
+};
+const ORDER = ['R','Y','G','B'];
+const SETS = { 2:['R','B'], 3:['R','G','B'], 4:['R','Y','G','B'] };
+const DENOMS = [1,5,10,50,100,500,1000];
+const SUPPLY = {1:8,5:8,10:16,50:8,100:8,500:16,1000:4};
+const START_MONEY = {
+  2:{1:3,5:3,10:5,50:3,100:2,500:4,1000:1},
+  3:{1:2,5:2,10:5,50:2,100:2,500:3,1000:1},
+  4:{1:2,5:2,10:3,50:2,100:1,500:2,1000:1},
+};
+const BATTLE_DIE = [1,5,10,50,100,500];
+const MOVE_DIE = [1,2,3,4,5,6];
+const MONEY_DIE = [10,50,100,300,500,0];   // 1~6, 6 = 꽝
+const BONUS = { atk:[3,4], def:[2,3] };     // [기본, 업그레이드 후]
+const UPGRADE_PURPLE = '#8e4ec6';
+const OLD_SAVE_KEY = 'rygb-game-v1';      // 방 번호 도입 전 저장
+const ROOM_KEY = code => 'rygb-room-'+code;  // 이 기기에 저장한 방
+const CUR_KEY = 'rygb-current';            // 이 기기에서 마지막으로 연 방
+const RECENT_KEY = 'rygb-recent';          // 이 기기에서 연 방 목록
+
+/* ---------- 보드 모양 ---------- */
+const TRI_L = 110;
+const HEX_TRI = (()=>{ const L=TRI_L, h=L*Math.sqrt(3)/2, out=[];
+  for(let r=0;r<4;r++){ const y0=(r-2)*h, y1=y0+h, top=r<2?2+r:6-r, bot=r<2?top+1:top-1;
+    for(let k=0;k<top+bot;k++){
+      if((r<2)===(k%2===0)){ const x=-bot*L/2+Math.floor(k/2)*L; out.push({up:true, v:[[x,y1],[x+L,y1],[x+L/2,y0]]}); }
+      else { const x=-top*L/2+Math.floor(k/2)*L; out.push({up:false, v:[[x,y0],[x+L,y0],[x+L/2,y1]]}); }
+    } }
+  return out; })();
+const GRID_S = 120, GRID_GAP = 8;
+
+function geometry(n){
+  if(n===3){
+    return HEX_TRI.map(t=>{ const cx=(t.v[0][0]+t.v[1][0]+t.v[2][0])/3, cy=(t.v[0][1]+t.v[1][1]+t.v[2][1])/3;
+      return {poly:t.v, cx, cy:cy+(t.up?8:-8), up:t.up}; });
+  }
+  const g=[]; for(let i=0;i<16;i++){ const c=i%4, r=Math.floor(i/4), x=GRID_GAP+c*(GRID_S+GRID_GAP), y=GRID_GAP+r*(GRID_S+GRID_GAP);
+    g.push({poly:[[x,y],[x+GRID_S,y],[x+GRID_S,y+GRID_S],[x,y+GRID_S]], cx:x+GRID_S/2, cy:y+GRID_S/2, rect:[x,y]}); }
+  return g;
+}
+// 이웃 칸: 4x4는 상하좌우, 삼각형은 변을 맞댄 칸
+function neighbors(n){
+  if(n===3){
+    const key=([x,y])=>Math.round(x)+','+Math.round(y);
+    return HEX_TRI.map((a,i)=>HEX_TRI.map((b,j)=>j).filter(j=>{
+      if(j===i) return false; const A=a.v.map(key), B=HEX_TRI[j].v.map(key);
+      return A.filter(k=>B.includes(k)).length===2; }));
+  }
+  return Array.from({length:16},(_,i)=>{ const c=i%4,r=Math.floor(i/4),o=[];
+    if(c>0)o.push(i-1); if(c<3)o.push(i+1); if(r>0)o.push(i-4); if(r<3)o.push(i+4); return o; });
+}
+
+// 편집기 칸 → 게임 칸
+function parseCell(c){
+  const t=(c.text||'').trim(); let kind='normal', startN=null, exp=null, upColors=null;
+  let m;
+  if((m=t.match(/START\s*_?\s*(\d)/i))){ kind='start'; startN=+m[1]; }
+  else if(/막힌/.test(t)) kind='block';
+  else if(/경쟁/.test(t)) kind='compete';
+  else if((m=t.match(/(\d)\s*\/\s*3\s*Upgrade/i))){ kind='exp'; exp=+m[1]; }
+  else if((m=t.match(/^([RYGB])\s*\/\s*([RYGB])\s*Upgrade/i))){ kind='upgrade'; upColors=[m[1].toUpperCase(),m[2].toUpperCase()]; }
+  else if(/Upgrade/i.test(t)) kind='upgrade';
+  return { kind, startN, exp, upColors, owner:c.owner||null,
+    atk: (c.type==='atk'||c.type==='def') ? (c.owner||null) : null,
+    def: c.type==='def' ? (c.def||null) : null };
+}
+function boardFor(n){ return RAW_BOARDS[n].map(parseCell); }
+
+/* =========================================================
+   상태 (나중에 방 번호 온라인으로 옮기기 쉽게 JSON 하나로 관리)
+   ========================================================= */
+let S = null;          // 게임 상태
+let BOARD = null, GEO = null, NB = null;
+
+function rnd(a){ return a[Math.floor(Math.random()*a.length)]; }
+function shuffle(a){ a=a.slice(); for(let i=a.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [a[i],a[j]]=[a[j],a[i]]; } return a; }
+function cname(c){ return S.players[c].name; }
+function tagName(c){ return `<b style="color:${COLORS[c].css}">${esc(S.players[c].name)}</b>`; }
+function esc(s){ return String(s).replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m])); }
+// 화폐: Earn(언), 기호는 Y의 세로획 가운데를 가로지르는 짧은 선
+const CURRENCY = { name:'Earn', ko:'언' };
+// V 양 끝: x 1.2~8.8 / 세로획: y 7~12.8 → 정중앙 y 9.9에 x 1.9~8.1 가로선
+const EARN_SVG = `<svg class="earn" viewBox="0 0 10 14" role="img"><title>Earn(언)</title><path d="M1.2 1.2 L5 7 L8.8 1.2 M5 7 V12.8 M1.9 9.9 H8.1"/></svg>`;
+function won(x){ return `<span style="white-space:nowrap">${EARN_SVG}${x.toLocaleString('ko-KR')}</span>`; }
+function log(html){ S.log.unshift(html); if(S.log.length>200) S.log.length=200; }
+/* ---------- 저장: 이 기기(localStorage) + 방 저장소(artifact db, 다른 기기에서도 방 번호로 입장) ---------- */
+let DB = null, dbWritable = true;
+const dbReady = (window.claude && typeof window.claude.use==='function')
+  ? window.claude.use('db').then(d=>{ DB=d; return d; }).catch(()=>null) : Promise.resolve(null);
+function withTimeout(p, ms){ return Promise.race([p, new Promise((_,rej)=>setTimeout(()=>rej(new Error('timeout')),ms))]); }
+function lsGet(k){ try{ return localStorage.getItem(k); }catch(e){ return null; } }
+function lsSet(k,v){ try{ localStorage.setItem(k,v); }catch(e){} }
+function lsDel(k){ try{ localStorage.removeItem(k); }catch(e){} }
+
+function roomBody(st){
+  return { state: JSON.stringify(st), ended: !!st.winner, n: st.n,
+    names: st.colors.map(c=>st.players[c].name).join(', '), updatedAt: new Date().toISOString() };
+}
+let writing=false, pendingWrite=null;
+async function dbWrite(code, body){
+  if(!DB || !dbWritable) return;
+  if(writing){ pendingWrite={code, body}; return; }
+  writing=true;
+  try{ await DB.doc('rooms/'+code).set(body); }
+  catch(e){ if(e && e.code==='invalid_argument'){ dbWritable=false; } }
+  writing=false;
+  if(pendingWrite){ const p=pendingWrite; pendingWrite=null; dbWrite(p.code, p.body); }
+}
+function remember(st){
+  let list=[]; try{ list=JSON.parse(lsGet(RECENT_KEY)||'[]'); }catch(e){}
+  list=list.filter(r=>r.code!==st.room);
+  list.unshift({code:st.room, n:st.n, names:st.colors.map(c=>st.players[c].name).join(', '), ended:!!st.winner, at:Date.now()});
+  lsSet(RECENT_KEY, JSON.stringify(list.slice(0,8)));
+}
+function save(){
+  if(!S || !S.room) return;
+  const body = roomBody(S);
+  lsSet(ROOM_KEY(S.room), body.state); lsSet(CUR_KEY, S.room); remember(S);
+  dbWrite(S.room, body);
+}
+// 방 찾기: 방 저장소 먼저, 없으면 이 기기
+async function roomGet(code){
+  await withTimeout(dbReady, 10000).catch(()=>null);
+  if(DB){
+    try{ const snap = await withTimeout(DB.doc('rooms/'+code).get(), 8000);
+      if(snap.exists){ const d=snap.data(); return { state: JSON.parse(d.state), ended: !!d.ended }; } }catch(e){}
+  }
+  const l = lsGet(ROOM_KEY(code));
+  if(l){ try{ const st=JSON.parse(l); return { state: st, ended: !!st.winner }; }catch(e){} }
+  return null;
+}
+// 쓰지 않거나 이미 끝난 7자리 방 번호
+async function newRoomCode(){
+  for(let i=0;i<40;i++){
+    const code = String(1000000 + Math.floor(Math.random()*9000000));
+    const r = await roomGet(code);
+    if(r && !r.ended) continue;
+    if(DB){ // 동시에 같은 번호를 잡지 않게 잠깐 잠금
+      try{ const a = await withTimeout(DB.doc('rooms/'+code).acquire({holder:'h'+Math.random().toString(36).slice(2), ttlMs:5000}), 5000);
+        if(!a.acquired) continue; }catch(e){}
+    }
+    return code;
+  }
+  throw new Error('방 번호를 만들지 못했어요');
+}
+function enterState(st){ S=st; BOARD=boardFor(S.n); GEO=geometry(S.n); NB=neighbors(S.n); }
+
+function startCell(color, n){ return BOARD.findIndex(c=>c.kind==='start' && c.owner===color && c.startN===n); }
+
+function newGame(n, names, room){
+  BOARD = boardFor(n); GEO = geometry(n); NB = neighbors(n);
+  const colors = SETS[n];
+  const bank = {...SUPPLY};
+  const players = {};
+  for(const c of colors){
+    const coins = {...START_MONEY[n]};
+    for(const d of DENOMS) bank[d] -= coins[d];
+    players[c] = { color:c, name:(names[c]||'').trim()||COLORS[c].name, coins, stars:0, tokens:0, exp:0, up:false, alive:true, pos:startCell(c,1) };
+  }
+  const first = rnd(colors);
+  S = { room, n, colors, order: rotate(colors, first), players, bank:{coins:bank}, debts:[], turn:first,
+        phase:'start', roll:null, log:[], winner:null, nextDebtId:1 };
+  log(`🎲 선(先)은 ${tagName(first)}! 순서: ${S.order.map(tagName).join(' → ')}`);
+  save();
+}
+function rotate(colors, first){ const base=ORDER.filter(c=>colors.includes(c)); const i=base.indexOf(first); return base.slice(i).concat(base.slice(0,i)); }
+// 이 기기에서 마지막으로 연 방을 바로 불러옴
+function loadCurrent(){
+  const code=lsGet(CUR_KEY); if(!code) return false;
+  try{ const st=JSON.parse(lsGet(ROOM_KEY(code))||'null'); if(!st||!st.players) return false; enterState(st); return true; }catch(e){ return false; }
+}
+
+/* =========================================================
+   돈 (동전·지폐 장수 단위로 관리)
+   ========================================================= */
+function coinsOf(id){ return id==='bank' ? S.bank.coins : S.players[id].coins; }
+function total(coins){ return DENOMS.reduce((s,d)=>s+d*(coins[d]||0),0); }
+function idName(id){ return id==='bank' ? '<b>은행</b>' : tagName(id); }
+
+// coins로 정확히 amt를 만드는 조합 (maxD 미만 단위만 쓸 수 있게 제한 가능)
+function findExact(coins, amt, maxD=Infinity){
+  const ds = DENOMS.filter(d=>d<maxD && (coins[d]||0)>0).sort((a,b)=>b-a);
+  const pick = {};
+  function go(i, rest){
+    if(rest===0) return true; if(i>=ds.length) return false;
+    // 남은 단위로 만들 수 있는 최대치보다 크면 실패
+    let cap=0; for(let j=i;j<ds.length;j++) cap+=ds[j]*coins[ds[j]]; if(cap<rest) return false;
+    const d=ds[i];
+    for(let k=Math.min(coins[d], Math.floor(rest/d)); k>=0; k--){ pick[d]=k; if(go(i+1, rest-k*d)) return true; }
+    pick[d]=0; return false;
+  }
+  if(amt<0) return null;
+  return go(0, amt) ? Object.fromEntries(Object.entries(pick).filter(([,k])=>k>0)) : null;
+}
+function reachable(coins){
+  const t=total(coins), ok=new Uint8Array(t+1); ok[0]=1;
+  for(const d of DENOMS) for(let k=0;k<(coins[d]||0);k++) for(let s=t-d;s>=0;s--) if(ok[s]) ok[s+d]=1;
+  return ok;
+}
+function give(fromId, toId, combo){
+  const a=coinsOf(fromId), b=coinsOf(toId);
+  for(const [d,k] of Object.entries(combo)){ a[d]-=k; b[d]=(b[d]||0)+k; }
+}
+function comboText(combo){ return Object.entries(combo).sort((a,b)=>b[0]-a[0]).map(([d,k])=>`${won(+d)}×${k}`).join(' '); }
+
+// 환전: holder의 돈 한 장을 더 작은 단위로 바꿈. 은행 먼저, 안 되면 바꿔 줄 수 있는 사람 중 무작위
+function breakOne(holder){
+  const mine = coinsOf(holder);
+  for(const d of DENOMS){
+    if(d===1 || !(mine[d]>0)) continue;
+    const candidates = ['bank', ...S.colors.filter(c=>S.players[c].alive)].filter(p=>p!==holder);
+    const able = candidates.map(p=>({p, combo:findExact(coinsOf(p), d, d)})).filter(x=>x.combo);
+    if(!able.length) continue;
+    const bankOpt = able.find(x=>x.p==='bank');
+    const pick = bankOpt || rnd(able);
+    give(holder, pick.p, {[d]:1}); give(pick.p, holder, pick.combo);
+    log(`💱 환전: ${idName(holder)}의 ${won(d)} ↔ ${idName(pick.p)}의 ${comboText(pick.combo)}`);
+    return true;
+  }
+  return false;
+}
+
+// from이 to에게 정확히 X원을 넘김. 거스름돈·환전 포함. 끝내 안 되면 false (돈은 그대로)
+function tryTransfer(from, to, X){
+  if(X<=0) return true;
+  if(total(coinsOf(from))<X) return false;
+  for(let iter=0; iter<60; iter++){
+    const ex = findExact(coinsOf(from), X);
+    if(ex){ give(from,to,ex); return true; }
+    // 더 내고 거스름돈 받기
+    const F=reachable(coinsOf(from)), T=reachable(coinsOf(to));
+    for(let Y=X+1; Y<F.length; Y++){
+      if(F[Y] && Y-X<T.length && T[Y-X]){
+        const pay=findExact(coinsOf(from),Y); give(from,to,pay);
+        const ch=findExact(coinsOf(to),Y-X); give(to,from,ch);
+        log(`🪙 ${idName(from)}가 ${won(Y)} 내고 ${idName(to)}에게 거스름돈 ${won(Y-X)}`);
+        return true;
+      }
+    }
+    if(!breakOne(from) && !breakOne(to)) break;
+  }
+  return false;
+}
+// 실패하면 빚으로 기록 (은행이 빌린 것과 같은 방식)
+function transfer(from, to, X){
+  if(X<=0) return;
+  if(tryTransfer(from,to,X)){ settleDebts(); return; }
+  S.debts.push({id:S.nextDebtId++, from, to, amt:X});
+  log(`📝 ${idName(from)} → ${idName(to)} ${won(X)}: 바꿀 돈이 없어 빚으로 기록`);
+}
+function bankPay(to, X){
+  if(X<=0) return;
+  if(total(S.bank.coins)>=X && tryTransfer('bank',to,X)){ settleDebts(); return; }
+  S.debts.push({id:S.nextDebtId++, from:'bank', to, amt:X});
+  log(`📝 은행이 ${tagName(to)}에게 ${won(X)}을 빌림 (은행에 돈이 생기면 바로 갚아요)`);
+}
+let settling=false;
+function settleDebts(){
+  if(settling) return; settling=true;
+  let progress=true;
+  while(progress){ progress=false;
+    for(const d of S.debts.slice()){
+      if(d.to!=='bank' && !S.players[d.to].alive){ S.debts=S.debts.filter(x=>x!==d); continue; }
+      if(tryTransfer(d.from, d.to, d.amt)){
+        S.debts=S.debts.filter(x=>x!==d); progress=true;
+        log(`✅ ${idName(d.from)}가 ${idName(d.to)}에게 빚 ${won(d.amt)} 갚음`);
+      }
+    }
+  }
+  settling=false;
+}
+function owedTo(c){ return S.debts.filter(d=>d.to===c).reduce((s,d)=>s+d.amt,0); }
+
+// 전투에서 진 사람이 돈을 냄. 모자라면 파산 규칙
+function payOrBankrupt(loser, winner, X){
+  if(X<=0) return;
+  if(total(coinsOf(loser))<X){
+    // 은행이 loser에게 진 빚이 있으면, 은행이 다른 사람에게서 빌려서라도 갚음
+    for(const d of S.debts.filter(d=>d.from==='bank' && d.to===loser)){
+      if(tryTransfer('bank', loser, d.amt)){ S.debts=S.debts.filter(x=>x!==d); log(`✅ 은행이 ${tagName(loser)}에게 빚 ${won(d.amt)} 갚음`); continue; }
+      const lenders = shuffle(S.colors.filter(c=>c!==loser && S.players[c].alive && total(coinsOf(c))>=d.amt));
+      for(const q of lenders){
+        if(tryTransfer(q, loser, d.amt)){ d.to=q; log(`🏦 은행이 ${tagName(q)}에게 ${won(d.amt)}을 빌려 ${tagName(loser)}에게 갚음 (이제 은행 → ${tagName(q)} 빚)`); break; }
+      }
+    }
+  }
+  if(total(coinsOf(loser))>=X){ transfer(loser, winner, X); return; }
+  // 파산
+  const all = {...coinsOf(loser)}; const t = total(all);
+  give(loser, winner, all);
+  const p=S.players[loser]; p.alive=false; p.pos=-1; p.stars=0; p.tokens=0;
+  S.debts = S.debts.filter(d=>d.to!==loser && d.from!==loser);
+  log(`💥 ${tagName(loser)} 파산! 가진 돈 ${won(t)}을 모두 ${tagName(winner)}에게 주고 탈락`);
+  settleDebts();
+  checkWinner();
+}
+function checkWinner(){
+  const alive=S.colors.filter(c=>S.players[c].alive);
+  if(alive.length===1){ S.winner=alive[0]; log(`🏆 ${tagName(alive[0])} 우승!`); }
+}
+
+/* =========================================================
+   규칙
+   ========================================================= */
+function cur(){ return S.players[S.turn]; }
+function atkBonus(p){ return BONUS.atk[p.up?1:0]; }
+function defBonus(p){ return BONUS.def[p.up?1:0]; }
+
+function reachableCells(from, steps){
+  let set=new Set([from]);
+  for(let k=0;k<steps;k++){ const nx=new Set(); for(const i of set) for(const j of NB[i]) if(BOARD[j].kind!=='block') nx.add(j); set=nx; }
+  set.delete(from); return [...set].sort((a,b)=>a-b);
+}
+function opponentsAt(cell, me){ return S.colors.filter(c=>c!==me && S.players[c].alive && S.players[c].pos===cell); }
+
+// 지금 서 있는 칸에서 '업그레이드 하기'가 가능한지
+function cellUpgradeOK(p){
+  if(p.up || p.pos<0) return false;
+  const c=BOARD[p.pos];
+  if(S.n===2) return c.kind==='exp' && c.owner===p.color && c.exp===p.exp+1;
+  if(c.kind!=='upgrade') return false;
+  return !c.upColors || c.upColors.includes(p.color);
+}
+function gainExpOrUpgrade(p, how){
+  if(S.n===2){
+    p.exp++; log(`⭐ ${tagName(p.color)} 경험치 ${p.exp}/3 (${how})`);
+    if(p.exp>=3) doUpgrade(p);
+  } else doUpgrade(p, how);
+}
+function doUpgrade(p, how){
+  p.up=true; p.pos=startCell(p.color,2);
+  log(`🟣 ${tagName(p.color)} 업그레이드!${how?' ('+how+')':''} START 2로 이동 — ATK +${BONUS.atk[1]}, DEF +${BONUS.def[1]}`);
+}
+
+// 업그레이드로 START 2에 갔는데 상대가 있으면 그 칸의 상대 모두와 차례로 전투
+function afterUpgradeCheck(p){
+  if(!p.up){ endTurn(); return; }
+  const opps = opponentsAt(p.pos, p.color);
+  if(!opps.length){ endTurn(); return; }
+  S.phase='landed'; save(); render();
+  log(`⚔ ${tagName(p.color)}가 업그레이드로 도착한 START 2에 ${opps.map(tagName).join(', ')}! 모두와 전투`);
+  battleChain(p.color, opps, p.pos);
+}
+function battleChain(a, list, cell){
+  const rest = list.filter(o=>S.players[o].alive && S.players[o].pos===cell);
+  if(!S.players[a].alive || !rest.length || S.winner){ endTurn(); return; }
+  const left = rest.length-1;
+  battle(a, rest[0], {mode:'money', cell, note: left?`이 전투가 끝나면 ${left}명과 더 전투해요.`:'', done:()=>battleChain(a, rest.slice(1), cell)});
+}
+
+function endTurn(){
+  S.phase='start'; S.roll=null;
+  checkWinner();
+  if(!S.winner){
+    const alive=S.order.filter(c=>S.players[c].alive);
+    let i=S.order.indexOf(S.turn);
+    for(let k=1;k<=S.order.length;k++){ const c=S.order[(i+k)%S.order.length]; if(S.players[c].alive){ S.turn=c; break; } }
+  }
+  save(); render();
+}
+
+/* =========================================================
+   화면
+   ========================================================= */
+const app = document.getElementById('app');
+const modalRoot = document.getElementById('modalRoot');
+
+let atHome = false;   // 홈 화면 보기 (진행 중인 게임은 그대로 저장돼 있음)
+function render(){
+  if(!S || atHome){ renderSetup(); return; }
+  const p=cur();
+  app.innerHTML = `
+  <div class="wrap">
+    <div>
+      <div class="top">
+        <div class="turn">${S.winner
+          ? `🏆 <span class="sw" style="background:${COLORS[S.winner].css}"></span>${esc(cname(S.winner))} 우승!`
+          : `<span class="sw" style="background:${COLORS[S.turn].css}"></span>${esc(p.name)}의 차례`}</div>
+        <div style="display:flex;gap:8px;align-items:center"><span class="room">방 <b>${S.room}</b></span><button class="ghost" id="homeBtn">🏠 홈으로</button></div>
+      </div>
+      <div class="boardBox"><div id="board"></div></div>
+      <div class="actions" id="actions"></div>
+    </div>
+    <div class="side">
+      <div class="card"><h3>플레이어 (순서: ${S.order.map(c=>COLORS[c].name[0]).join('→')})</h3><div id="players"></div></div>
+      <div class="card"><h3>은행</h3><div id="bank"></div></div>
+      <div class="card"><h3>기록</h3><div class="log">${S.log.map(l=>`<div>${l}</div>`).join('')}</div></div>
+    </div>
+  </div>`;
+  document.getElementById('homeBtn').onclick = ()=>{ atHome=true; render(); };
+  renderBoard(); renderActions(); renderPlayers(); renderBank();
+}
+
+function pawn(x,y,color,up,scale,isCur){
+  const c=COLORS[color].css, low = up ? UPGRADE_PURPLE : c;
+  return `<g transform="translate(${x} ${y}) scale(${scale})" style="pointer-events:none">
+    ${isCur?`<ellipse cx="0" cy="15" rx="17" ry="5" fill="${'#ffd84d'}" opacity=".7"/>`:''}
+    <g fill="#fff" stroke="#fff" stroke-width="6" stroke-linejoin="round"><circle cx="0" cy="-17" r="7.5"/><path d="M-5 -10 L5 -10 L8 1 L-8 1 Z"/><path d="M-8 1 L8 1 L10 8 L13 15 L-13 15 L-10 8 Z"/></g>
+    <circle cx="0" cy="-17" r="7.5" fill="${c}" stroke="#111" stroke-width="2"/>
+    <path d="M-5 -10 L5 -10 L8 1 L-8 1 Z" fill="${c}" stroke="#111" stroke-width="2" stroke-linejoin="round"/>
+    <path d="M-8 1 L8 1 L10 8 L13 15 L-13 15 L-10 8 Z" fill="${low}" stroke="#111" stroke-width="2" stroke-linejoin="round"/>
+  </g>`;
+}
+
+function renderBoard(){
+  const tri = S.n===3;
+  const targets = S.phase==='move' && S.roll ? reachableCells(cur().pos, S.roll) : [];
+  const P = v=>v.map(([x,y])=>x.toFixed(1)+','+y.toFixed(1)).join(' ');
+  let vb;
+  if(tri){ const W=2*TRI_L+10, H=TRI_L*Math.sqrt(3)+10; vb=`${-W} ${-H} ${2*W} ${2*H}`; }
+  else { const T=4*GRID_S+5*GRID_GAP; vb=`0 0 ${T} ${T}`; }
+  let svg = `<svg viewBox="${vb}" xmlns="http://www.w3.org/2000/svg">
+    <defs><pattern id="blk" width="10" height="10" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+      <rect width="10" height="10" fill="#101115"/><rect width="5" height="10" fill="#1b1c22"/></pattern></defs>`;
+  BOARD.forEach((c,i)=>{
+    const g=GEO[i];
+    const fill = c.kind==='block' ? 'url(#blk)' : (c.owner ? COLORS[c.owner].css : '#2a2c35');
+    const tc = c.owner ? (c.owner==='Y'?'#1a1a1a':'#fff') : '#e8e8ec';
+    const shape = tri ? `<polygon points="${P(g.poly)}" fill="${fill}" stroke="#16171c" stroke-width="4" stroke-linejoin="round"/>`
+                      : `<rect x="${g.rect[0]}" y="${g.rect[1]}" width="${GRID_S}" height="${GRID_S}" rx="12" fill="${fill}"/>`;
+    const fs = tri ? 1 : 1.25;
+    let label='';
+    const ly = g.cy - (tri?16:30);
+    if(c.kind==='start') label = `<text x="${g.cx}" y="${ly}" text-anchor="middle" font-size="${11*fs}" font-weight="800" fill="${tc}">START ${c.startN}</text>`;
+    else if(c.kind==='exp') label = `<text x="${g.cx}" y="${ly}" text-anchor="middle" font-size="${11*fs}" font-weight="800" fill="${tc}">⬆ ${c.exp}/3</text>`;
+    else if(c.kind==='upgrade') label = `<text x="${g.cx}" y="${ly}" text-anchor="middle" font-size="${11*fs}" font-weight="800" fill="${tc}">⬆ ${c.upColors?c.upColors.join('/')+' ':''}UP</text>`;
+    else if(c.kind==='compete') label = `<text x="${g.cx}" y="${ly}" text-anchor="middle" font-size="${11*fs}" font-weight="800" fill="${tc}">⚔ 경쟁</text>`;
+    else if(c.kind==='block') label = `<text x="${g.cx}" y="${g.cy+5}" text-anchor="middle" font-size="${12*fs}" fill="#666">막힘</text>`;
+    if(c.atk){
+      label += `<text x="${g.cx}" y="${ly}" text-anchor="middle" font-size="${11*fs}" font-weight="800" fill="${tc}">ATK+</text>`;
+      if(c.def) label += `<rect x="${g.cx-22*fs}" y="${ly+3}" width="${44*fs}" height="${13*fs}" rx="${6*fs}" fill="${COLORS[c.def].css}" stroke="rgba(0,0,0,.4)"/>
+        <text x="${g.cx}" y="${ly+3+10*fs}" text-anchor="middle" font-size="${9*fs}" font-weight="800" fill="${c.def==='Y'?'#1a1a1a':'#fff'}">DEF+</text>`;
+    }
+    const isT = targets.includes(i);
+    const hl = isT ? (tri ? `<polygon class="hl" points="${P(g.poly)}" fill="#ffd84d" stroke="#ffd84d" stroke-width="5"/>`
+                          : `<rect class="hl" x="${g.rect[0]}" y="${g.rect[1]}" width="${GRID_S}" height="${GRID_S}" rx="12" fill="#ffd84d" stroke="#ffd84d" stroke-width="5"/>`) : '';
+    svg += `<g class="cellG ${isT?'target':''}" data-i="${i}">${shape}${hl}${label}</g>`;
+  });
+  // 말
+  const byCell={};
+  for(const c of S.colors){ const p=S.players[c]; if(p.alive && p.pos>=0) (byCell[p.pos]=byCell[p.pos]||[]).push(c); }
+  for(const [cell, list] of Object.entries(byCell)){
+    const g=GEO[cell], sc = tri?0.95:1.3, dy = tri?14:22, step=tri?18:26;
+    list.forEach((c,k)=>{ const x=g.cx+(k-(list.length-1)/2)*step; svg += pawn(x, g.cy+dy, c, S.players[c].up, sc, c===S.turn && !S.winner); });
+  }
+  svg += '</svg>';
+  const el=document.getElementById('board'); el.innerHTML=svg;
+  el.querySelectorAll('.target').forEach(t=>t.onclick=()=>moveTo(+t.dataset.i));
+}
+
+function renderActions(){
+  const el=document.getElementById('actions');
+  if(S.winner){ el.innerHTML = `<span class="msg">게임이 끝났어요. ‘홈으로’에서 새 게임을 시작하세요.</span>`; return; }
+  const p=cur();
+  if(S.phase==='move'){
+    const t=reachableCells(p.pos,S.roll);
+    el.innerHTML = `<span class="die" style="width:54px;height:54px;font-size:24px;min-width:54px;margin:0">${S.roll}</span>
+      <span class="msg">${t.length ? '노랗게 깜빡이는 칸 중 이동할 칸을 누르세요.' : '갈 수 있는 칸이 없어요.'}</span>
+      ${t.length?'':'<button class="btn" id="passBtn">턴 넘기기</button>'}`;
+    const pb=document.getElementById('passBtn'); if(pb) pb.onclick=()=>{ log(`${tagName(p.color)} 이동 불가로 턴 종료`); endTurn(); };
+    return;
+  }
+  const canCell = cellUpgradeOK(p);
+  el.innerHTML = `
+    <button class="btn main" id="aMove">🎲 이동 주사위</button>
+    <button class="btn" id="aStar" ${p.stars?'':'disabled'}>⭐ 별 쓰기 (${p.stars})</button>
+    <button class="btn" id="aToken" ${p.tokens&&!p.up?'':'disabled'}>🔼 토큰으로 업그레이드 (${p.tokens})</button>
+    <button class="btn" id="aCell" ${canCell?'':'disabled'}>⬆ 업그레이드 하기</button>
+    <span class="msg">한 턴에 하나만 할 수 있어요.</span>`;
+  document.getElementById('aMove').onclick = rollMove;
+  document.getElementById('aStar').onclick = starMenu;
+  document.getElementById('aToken').onclick = ()=>{ p.tokens--; gainExpOrUpgrade(p,'업그레이드 토큰'); afterUpgradeCheck(p); };
+  document.getElementById('aCell').onclick = ()=>{ gainExpOrUpgrade(p,'업그레이드 칸'); afterUpgradeCheck(p); };
+}
+
+function coinLine(coins){ return DENOMS.slice().reverse().filter(d=>coins[d]>0).map(d=>`<span style="white-space:nowrap">${won(d)}×${coins[d]}</span>`).join(' · ') || '없음'; }
+function renderPlayers(){
+  const el=document.getElementById('players');
+  el.innerHTML = S.order.map(c=>{
+    const p=S.players[c]; const owed=owedTo(c);
+    return `<div class="pl ${c===S.turn&&!S.winner?'cur':''} ${p.alive?'':'dead'}">
+      <div class="hd"><span class="dot" style="width:12px;height:12px;border-radius:50%;background:${COLORS[c].css}"></span>${esc(p.name)}
+        ${p.up?'<span class="tag up">업그레이드</span>':''}${p.alive?'':'<span class="tag">파산</span>'}
+        <span class="money">${won(total(p.coins))}</span></div>
+      <div class="coins">${coinLine(p.coins)}</div>
+      <div class="sub">⭐ 별 ${p.stars} · 🔼 토큰 ${p.tokens}${S.n===2&&!p.up?` · 경험치 ${p.exp}/3`:''}
+        · ATK +${atkBonus(p)} / DEF +${defBonus(p)}${owed?` · <span style="color:#ffd84d">받을 빚 ${won(owed)}</span>`:''}</div>
+      ${p.alive&&p.tokens&&!S.winner?`<div style="margin-top:6px"><button class="btn small" data-sell="${c}">토큰 팔기 (언제든)</button></div>`:''}
+    </div>`; }).join('');
+  el.querySelectorAll('[data-sell]').forEach(b=>b.onclick=()=>sellToken(b.dataset.sell));
+}
+function renderBank(){
+  const el=document.getElementById('bank');
+  const debts = S.debts.map(d=>`<div>📝 ${idName(d.from)} → ${idName(d.to)} ${won(d.amt)}</div>`).join('');
+  el.innerHTML = `<div class="hd" style="display:flex;justify-content:space-between;font-weight:700"><span>보유</span><span>${won(total(S.bank.coins))}</span></div>
+    <div class="coins">${coinLine(S.bank.coins)}</div>
+    ${debts?`<div class="sub" style="margin-top:6px;font-size:12px;line-height:1.6">${debts}</div>`:''}`;
+}
+
+/* ---------- 모달 ---------- */
+function modal(title, body, buttons){
+  modalRoot.innerHTML = `<div class="overlay"><div class="modal"><h2>${title}</h2><div class="body">${body}</div>
+    <div class="btns">${buttons.map((b,i)=>`<button class="btn ${b.main?'main':''}" data-b="${i}" ${b.disabled?'disabled':''}>${b.label}</button>`).join('')}</div></div></div>`;
+  modalRoot.querySelectorAll('[data-b]').forEach(el=>el.onclick=()=>{ const b=buttons[+el.dataset.b]; if(!b.keep) closeModal(); b.on&&b.on(); });
+}
+function closeModal(){ modalRoot.innerHTML=''; }
+function confirmModal(t,b,yes){ modal(t,b,[{label:'취소'},{label:'확인',main:true,on:yes}]); }
+
+// 주사위 굴리는 연출 후 콜백
+function animateDie(elId, faces, final, done){
+  const el=document.getElementById(elId); if(!el){ done(); return; }
+  el.classList.add('rolling'); let n=0;
+  const t=setInterval(()=>{ el.textContent=rnd(faces); if(++n>=9){ clearInterval(t); el.classList.remove('rolling'); el.textContent=final; done(); } },60);
+}
+
+/* ---------- 이동 ---------- */
+function rollMove(){
+  const r=rnd(MOVE_DIE);
+  modal('이동 주사위', `<div style="text-align:center"><div class="die" id="d1">?</div></div>`, []);
+  animateDie('d1', MOVE_DIE, r, ()=>setTimeout(()=>{
+    closeModal(); S.roll=r; S.phase='move'; log(`🎲 ${tagName(S.turn)} 이동 주사위 ${r}`); save(); render();
+  },350));
+}
+function moveTo(i){
+  const p=cur(); p.pos=i; S.phase='landed';
+  const c=BOARD[i];
+  log(`➡️ ${tagName(p.color)} ${cellName(i)}(으)로 이동`);
+  save(); render();
+  if(c.kind==='compete'){
+    const opps=S.colors.filter(x=>x!==p.color && S.players[x].alive);
+    pickOpponent('⚔ 경쟁 칸!', '경쟁할 상대를 고르세요. 이긴 사람은 돈 대신 보상 주사위를 굴려요.', opps, o=>battle(p.color,o,{mode:'compete', cell:null}));
+    return;
+  }
+  const opps=opponentsAt(i,p.color);
+  if(opps.length===1) return battle(p.color, opps[0], {mode:'money', cell:i});
+  if(opps.length>1) return pickOpponent('전투!', '이 칸에 상대가 여러 명 있어요. 전투할 상대를 고르세요.', opps, o=>battle(p.color,o,{mode:'money',cell:i}));
+  if(cellUpgradeOK(p)) log(`ℹ️ ${tagName(p.color)}: 다음 턴에 여기서 ‘업그레이드 하기’를 할 수 있어요`);
+  endTurn();
+}
+function cellName(i){ return S.n===3 ? `${i+1}번 칸` : String.fromCharCode(65+i%4)+(Math.floor(i/4)+1); }
+function pickOpponent(title, text, opps, cb){
+  modal(title, text, opps.map(o=>({label:`<span style="color:${COLORS[o].css}">●</span> ${esc(cname(o))}`, on:()=>cb(o)})));
+}
+
+/* ---------- 전투 ---------- */
+function battle(a, d, opt){
+  const cell = opt.cell!=null ? BOARD[opt.cell] : null;
+  const bonus = c => (cell && cell.atk===c) ? atkBonus(S.players[c]) : 0;
+  const side = (c,id)=>`<div><div style="font-weight:700;color:${COLORS[c].css}">${esc(cname(c))}${S.players[c].up?' 🟣':''}</div>
+      <div class="die" id="${id}">?</div><div class="bonus" id="${id}b">${bonus(c)?`ATK +${bonus(c)}`:'&nbsp;'}</div></div>`;
+  const title = opt.mode==='compete' ? '⚔ 경쟁 전투' : '⚔ 전투';
+  const done = opt.done || endTurn;
+  const intro = (opt.note?`<b>${opt.note}</b><br>`:'') + (opt.mode==='compete' ? '이긴 사람은 돈 대신 보상 주사위(별 3 · 토큰 3)를 굴려요.'
+    : `진 사람이 이긴 사람에게 차이만큼 줘요.${cell&&cell.def?` (${tagName(cell.def)}가 지면 DEF로 ${won(defBonus(S.players[cell.def]))} 덜 내요)`:''}`);
+  const draw = (note)=>modal(title, `<div class="hint">${intro}</div><div class="vs">${side(a,'da')}<div class="big">VS</div>${side(d,'dd')}</div><div id="res" style="text-align:center;min-height:24px">${note||''}</div>`,
+    [{label:'전투 주사위 굴리기', main:true, keep:true, on:roll}]);
+  function roll(){
+    const btn=modalRoot.querySelector('[data-b="0"]'); if(btn) btn.disabled=true;
+    const ra=rnd(BATTLE_DIE), rd=rnd(BATTLE_DIE);
+    let left=2;
+    const fin=()=>{ if(--left) return;
+      const va=ra+bonus(a), vd=rd+bonus(d);
+      if(bonus(a)) document.getElementById('dab').textContent=`ATK +${bonus(a)} → ${va}`;
+      if(bonus(d)) document.getElementById('ddb').textContent=`ATK +${bonus(d)} → ${vd}`;
+      log(`⚔ ${tagName(a)} ${va} vs ${tagName(d)} ${vd}`);
+      if(va===vd){ document.getElementById('res').innerHTML='<b>비겼어요! 다시 굴려요.</b>'; if(btn){ btn.disabled=false; btn.textContent='다시 굴리기'; } return; }
+      const w = va>vd ? a : d, l = w===a ? d : a;
+      let diff=Math.abs(va-vd), defNote='';
+      if(opt.mode==='money' && cell && cell.def===l){ const r=Math.min(diff, defBonus(S.players[l])); diff-=r; defNote=` (DEF로 ${won(r)} 줄어듦)`; }
+      setTimeout(()=>{ if(opt.mode==='compete') rewardRoll(w,l,done); else settleBattle(w,l,diff,defNote,done); }, 700);
+      document.getElementById('res').innerHTML=`<b style="color:${COLORS[w].css}">${esc(cname(w))} 승리!</b>`;
+    };
+    animateDie('da', BATTLE_DIE, ra, fin); animateDie('dd', BATTLE_DIE, rd, fin);
+  }
+  draw();
+}
+function settleBattle(w,l,diff,defNote,done){
+  const before = S.players[l].alive;
+  log(`💸 ${tagName(l)} → ${tagName(w)} ${won(diff)}${defNote}`);
+  payOrBankrupt(l, w, diff);
+  save();
+  const out = before && !S.players[l].alive;
+  modal('전투 결과', `${tagName(w)} 승리!<br>${tagName(l)}가 ${tagName(w)}에게 <b>${won(diff)}</b>을 줬어요${defNote}.${out?`<br><br>💥 ${tagName(l)} 파산으로 탈락!`:''}`,
+    [{label:'확인', main:true, on:done}]);
+}
+function rewardRoll(w,l,done){
+  modal('🎁 보상 주사위', `${tagName(w)} 승리! 보상 주사위를 굴려요.<div style="text-align:center"><div class="die" id="rw">?</div></div><div id="rwr" style="text-align:center"></div>`,
+    [{label:'굴리기', main:true, keep:true, on:()=>{
+      const btn=modalRoot.querySelector('[data-b="0"]'); btn.disabled=true;
+      const face=rnd([1,2,3,4,5,6]); const star=face<=3;
+      animateDie('rw', ['⭐','🔼'], star?'⭐':'🔼', ()=>{
+        const p=S.players[w]; if(star) p.stars++; else p.tokens++;
+        log(`🎁 ${tagName(w)} ${star?'별 ⭐':'업그레이드 토큰 🔼'} 획득`); save();
+        document.getElementById('rwr').innerHTML = `<b>${star?'별':'업그레이드 토큰'}</b>을 얻었어요!`;
+        btn.textContent='확인'; btn.disabled=false; btn.onclick=()=>{ closeModal(); done(); };
+      });
+    }}]);
+}
+
+/* ---------- 별·토큰 ---------- */
+function starMenu(){
+  const p=cur();
+  modal('⭐ 별 쓰기', '별 1개를 써서 무엇을 할까요? (턴을 써요)', [
+    {label:'⚔ 상대 지목해서 경쟁', main:true, on:()=>{
+      const opps=S.colors.filter(x=>x!==p.color && S.players[x].alive);
+      pickOpponent('상대 지목', '경쟁할 상대를 고르세요.', opps, o=>{ p.stars--; log(`⭐ ${tagName(p.color)} 별로 ${tagName(o)} 지목`); battle(p.color,o,{mode:'compete',cell:null}); });
+    }},
+    {label:'💰 돈 주사위', on:()=>{ p.stars--; log(`⭐ ${tagName(p.color)} 별로 돈 주사위`); moneyRoll(p.color, endTurn); }},
+    {label:'취소'},
+  ]);
+}
+function sellToken(c){
+  const p=S.players[c];
+  confirmModal('토큰 팔기', `${tagName(c)}의 업그레이드 토큰 1개를 팔고 돈 주사위를 굴려요. (턴을 쓰지 않아요)`, ()=>{
+    p.tokens--; log(`🔼 ${tagName(c)} 토큰 팔기`); moneyRoll(c, ()=>{ save(); render(); });
+  });
+}
+function moneyRoll(c, done){
+  const faces=['1','2','3','4','5','6'];
+  modal('💰 돈 주사위', `<div class="hint">${MONEY_DIE.map((v,i)=>`${i+1}: ${v?won(v):'꽝'}`).join(' · ')}</div>
+    <div style="text-align:center"><div class="die" id="md">?</div><div id="mdr"></div></div>`,
+    [{label:'굴리기', main:true, keep:true, on:()=>{
+      const btn=modalRoot.querySelector('[data-b="0"]'); btn.disabled=true;
+      const f=Math.floor(Math.random()*6), amt=MONEY_DIE[f];
+      animateDie('md', faces, String(f+1), ()=>{
+        if(amt){ bankPay(c, amt); log(`💰 ${tagName(c)} 돈 주사위 ${f+1} → 은행에서 ${won(amt)}`); }
+        else log(`💰 ${tagName(c)} 돈 주사위 6 → 꽝`);
+        save();
+        const owed = S.debts.find(d=>d.from==='bank'&&d.to===c&&d.amt===amt);
+        document.getElementById('mdr').innerHTML = amt ? `<b>${won(amt)}</b>${owed?' (은행에 돈이 없어 빚으로 기록했어요)':''}` : '<b>꽝!</b>';
+        btn.textContent='확인'; btn.disabled=false; btn.onclick=()=>{ closeModal(); done(); };
+      });
+    }}]);
+}
+
+/* ---------- 홈 화면 ---------- */
+let setupN = 4, homeMsg = '';
+function recentRooms(){ try{ return JSON.parse(lsGet(RECENT_KEY)||'[]'); }catch(e){ return []; } }
+function renderSetup(){
+  const colors=SETS[setupN];
+  const recent=recentRooms();
+  app.innerHTML = `<div class="setup">
+    <h1>UP-Stars</h1>
+    <div class="hint">한 기기에서 돌아가며 플레이해요. 순서는 R → Y → G → B이고, 선(先)은 무작위로 정해져요.</div>
+
+    <h2>🔢 방 번호로 이어하기</h2>
+    <div class="joinRow"><input id="code" inputmode="numeric" maxlength="7" placeholder="7자리 번호"><button class="btn main" id="join">입장</button></div>
+    <div class="hint" id="joinMsg" style="margin-top:6px;min-height:18px">${homeMsg}</div>
+    ${recent.length?`<div class="hint" style="margin-top:4px">이 기기에서 연 방</div><div class="recent">${recent.map(r=>`<button data-room="${r.code}"><span><span class="rc">${r.code}</span> · ${r.n}인${r.ended?' · 종료':''}</span><span style="color:var(--muted)">${esc(r.names)}</span></button>`).join('')}</div>`:''}
+
+    <h2>✨ 새 게임</h2>
+    <div class="seg">${[2,3,4].map(n=>`<button data-n="${n}" class="${n===setupN?'on':''}">${n}인</button>`).join('')}</div>
+    ${colors.map(c=>`<div class="nick"><span class="sw" style="background:${COLORS[c].css}"></span><label>${COLORS[c].name}</label>
+      <input data-c="${c}" maxlength="10" placeholder="닉네임"></div>`).join('')}
+    <div class="hint" style="margin:6px 0 14px">보드: ${setupN===3?'삼각형 24칸 육각형':'4x4'} · 시작 돈 ${won(total(START_MONEY[setupN]))} · 시작하면 7자리 방 번호가 정해져요</div>
+    <button class="btn" id="go" style="width:100%">새 게임 시작</button>
+  </div>
+  <div class="hint" style="text-align:center;margin:-24px 0 30px">UP-Stars © 2026 Flash. All rights reserved.</div>`;
+  homeMsg='';
+  app.querySelectorAll('[data-n]').forEach(b=>b.onclick=()=>{ setupN=+b.dataset.n; renderSetup(); });
+  app.querySelectorAll('[data-room]').forEach(b=>b.onclick=()=>joinRoom(b.dataset.room));
+  const ci=document.getElementById('code');
+  ci.oninput=()=>{ ci.value=ci.value.replace(/\D/g,'').slice(0,7); };
+  ci.onkeydown=e=>{ if(e.key==='Enter') joinRoom(ci.value); };
+  document.getElementById('join').onclick=()=>joinRoom(ci.value);
+  document.getElementById('go').onclick=async e=>{
+    const btn=e.currentTarget; btn.disabled=true; btn.textContent='방 번호 만드는 중…';
+    const names={}; app.querySelectorAll('[data-c]').forEach(i=>names[i.dataset.c]=i.value);
+    try{
+      const code = await newRoomCode();
+      atHome=false; newGame(setupN, names, code); render();
+      modal('방이 만들어졌어요', `<div style="text-align:center"><div class="hint">방 번호</div>
+        <div style="font-size:40px;font-weight:800;letter-spacing:6px;margin:6px 0">${code}</div>
+        <div class="hint">나중에 이어할 때 홈 화면에서 이 번호를 입력하세요.</div></div>`, [{label:'시작!', main:true}]);
+    }catch(err){ btn.disabled=false; btn.textContent='새 게임 시작'; document.getElementById('joinMsg').textContent='방을 만들지 못했어요. 다시 시도해 주세요.'; }
+  };
+}
+async function joinRoom(code){
+  const msg=document.getElementById('joinMsg');
+  code=String(code||'').trim();
+  if(!/^\d{7}$/.test(code)){ if(msg) msg.textContent='방 번호는 7자리 숫자예요.'; return; }
+  if(msg) msg.textContent='방을 찾는 중…';
+  const r = await roomGet(code);
+  if(!r){ homeMsg=`${code}번 방을 찾을 수 없어요.`; renderSetup(); return; }
+  enterState(r.state); S.room=code; atHome=false;
+  if(S.phase==='landed'){ endTurn(); } else { save(); render(); }
+}
+
+// 방 번호 도입 전에 저장된 게임은 새 방 번호를 붙여 옮김
+async function migrateOld(){
+  const old=lsGet(OLD_SAVE_KEY); if(!old) return;
+  try{ const st=JSON.parse(old); if(st && st.players && !st.room){
+      st.room = await newRoomCode(); const keep=S; enterState(st); save();
+      if(keep) enterState(keep); else { atHome=false; render(); }
+    } }catch(e){}
+  lsDel(OLD_SAVE_KEY);
+}
+
+// 전투 도중 새로고침하면 그 턴은 끝난 것으로 처리
+if(loadCurrent() && S.phase==='landed') endTurn(); else render();
+migrateOld();
+</script>
+</body>
+</html>
